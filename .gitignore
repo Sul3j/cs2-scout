@@ -1,0 +1,11 @@
+node_modules/
+.cache/
+.env
+*.log
+
+# Pliki robocze (zrzuty HTML z eksploracji csst.at)
+home.html
+prof.html
+s1.html
+p1.html
+frag_*.html

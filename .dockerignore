@@ -1,0 +1,10 @@
+node_modules
+.cache
+.git
+.env
+*.log
+home.html
+prof.html
+s1.html
+p1.html
+frag_*.html

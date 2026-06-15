@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CS2 Scout — raport o przeciwnikach</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <button type="button" id="logout" class="logout">Wyloguj</button>
+      <h1>🎯 CS2 Scout</h1>
+      <p class="lead">Pobierz statystyki przeciwników z csst.at i wygeneruj raport PDF z taktykami.</p>
+    </header>
+
+    <form id="form">
+      <label class="field">
+        <span>Nazwa przeciwnej drużyny</span>
+        <input type="text" name="opponentName" placeholder="np. Team Liquid" required />
+      </label>
+
+      <fieldset>
+        <legend>Zawodnicy (vanity URL / SteamID / SteamID3 / SteamID64) — do 5</legend>
+        <input type="text" class="player" placeholder="np. s1mple lub 76561198074762801" required />
+        <input type="text" class="player" placeholder="gracz 2" />
+        <input type="text" class="player" placeholder="gracz 3" />
+        <input type="text" class="player" placeholder="gracz 4" />
+        <input type="text" class="player" placeholder="gracz 5" />
+      </fieldset>
+
+      <div class="row">
+        <label class="field">
+          <span>Format meczu</span>
+          <select name="matchFormat">
+            <option value="">— nieokreślony —</option>
+            <option>BO1</option>
+            <option>BO3</option>
+            <option>BO5</option>
+          </select>
+        </label>
+        <label class="field grow">
+          <span>Kontekst / notatki dla analizy (opcjonalnie)</span>
+          <input type="text" name="notes" placeholder="np. gramy stronę CT na starcie, turniej online" />
+        </label>
+      </div>
+
+      <button type="submit" id="submit">Generuj raport PDF</button>
+    </form>
+
+    <div id="status" class="status" hidden></div>
+
+    <footer>
+      <p>Dane: csst.at (Steam, Faceit, Leetify, csstats.gg, scope.gg). Taktyki generuje AI.</p>
+    </footer>
+  </main>
+
+  <script>
+    const form = document.getElementById('form');
+    const statusEl = document.getElementById('status');
+    const submit = document.getElementById('submit');
+
+    document.getElementById('logout').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      window.location.href = '/login';
+    });
+
+    function setStatus(msg, type) {
+      statusEl.hidden = false;
+      statusEl.textContent = msg;
+      statusEl.className = 'status ' + (type || '');
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const opponentName = form.opponentName.value.trim();
+      const players = [...document.querySelectorAll('.player')]
+        .map((i) => i.value.trim())
+        .filter(Boolean);
+      const context = {
+        matchFormat: form.matchFormat.value || undefined,
+        notes: form.notes.value.trim() || undefined,
+      };
+
+      if (!players.length) return setStatus('Podaj co najmniej jednego gracza.', 'err');
+
+      submit.disabled = true;
+      setStatus('⏳ Pobieram dane z csst.at i generuję analizę… (to może potrwać ~1 minutę)', 'busy');
+
+      try {
+        const res = await fetch('/api/report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ opponentName, players, context }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || 'Błąd serwera (' + res.status + ')');
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'raport_' + opponentName.replace(/[^a-z0-9]+/gi, '_') + '.pdf';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setStatus('✅ Raport gotowy — pobieranie rozpoczęte.', 'ok');
+      } catch (err) {
+        setStatus('❌ ' + err.message, 'err');
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
